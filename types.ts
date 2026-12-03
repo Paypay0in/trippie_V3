@@ -1281,7 +1281,22 @@ export interface MarketplaceService {
   id: string;
   providerName: string;
   providerAvatar?: string;
-  serviceType: 'BOOKING' | 'TRANSLATION' | 'GUIDE';
+  /**
+   * What the seller is offering.
+   *
+   * 'OTHER' is here because the picker in Marketplace.tsx has always offered it
+   * and all three locales translate it (`marketplace.addService.typeOther`), so
+   * it is a value that reaches storage. The type did not list it, which made
+   * every such save a type error at the call site and left the stored value
+   * undeclared — the type was describing a narrower product than the one
+   * shipped.
+   *
+   * 'TRANSLATION' is the mirror image: no picker produces it and no locale
+   * translates it, so nothing can create it and nothing can label it. It stays
+   * because rows written before this comment may hold it and a stored value is
+   * forever; dropping it is a data decision, not a typo fix.
+   */
+  serviceType: 'BOOKING' | 'TRANSLATION' | 'GUIDE' | 'OTHER';
   title: string;
   description: string;
   price: number;

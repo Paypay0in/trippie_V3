@@ -175,7 +175,11 @@ interface Props {
    */
   passportExpiryState?: PassportExpiryState;
   /** Runs the entry-rules lookup with the default passport. */
-  onResearchEntryRules: () => Promise<void> | void;
+  // `Promise<unknown>`, not `Promise<void>`: the app's handler resolves with the
+  // researched TravelRules. Both call sites here only await it and read the
+  // result from props on the next render, so the resolved value is deliberately
+  // unused — but declaring it `void` made every caller a type error.
+  onResearchEntryRules: () => Promise<unknown> | void;
   /** Opens the full identity sheet, for choosing a different passport. */
   onOpenIdentity: () => void;
   /** Passports on file, so the picker is filled in place. */

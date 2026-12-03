@@ -6149,6 +6149,11 @@ const App: React.FC = () => {
 
     setSavedTravelInspirations((current) => {
       const next = [...current];
+      // Captured here, before the nested setSavePipelineDebug callback below
+      // shadows `current` with the debug object. It read `current.length` on
+      // that object, so the panel's setterPrev row was always undefined — a
+      // diagnostic that reported nothing while looking like a measurement.
+      const countBeforeThisSave = current.length;
       let dedupeMatchCount = 0;
       resolvedSlices.forEach(({ slice, resolved }, index) => {
         const existingIndex = next.findIndex(
@@ -6230,7 +6235,7 @@ const App: React.FC = () => {
         saveObjectsCreated: resolvedSlices.length,
         filteredOutCount: 0,
         dedupeMatchCount,
-        stateCountInsideSetterPrev: current.length,
+        stateCountInsideSetterPrev: countBeforeThisSave,
         stateCountInsideSetterNext: next.length,
       }));
       return next;
@@ -7480,7 +7485,11 @@ const App: React.FC = () => {
       current.map((post) => {
         if (post.id !== postId) return post;
         nowPublic = post.status !== "published";
-        const next = {
+        // Annotated, not inferred: without it the object literal widens
+        // `status` to `string` and a typo like "publish" would compile and
+        // silently drop the post out of the feed's `status === 'published'`
+        // filter. The annotation is what makes this assignment checked.
+        const next: CommunityPost = {
           ...post,
           status: nowPublic ? "published" : "draft",
           publishedAt: nowPublic ? post.publishedAt || new Date().toISOString() : post.publishedAt,
