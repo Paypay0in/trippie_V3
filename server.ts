@@ -53,6 +53,7 @@ import { normalizeItinerarySlices } from "./services/itineraryImageSlices";
 import { earliestFreeStartByDate, fixedAnchorScheduleFromSnapshot, latestFreeStartByDate } from "./services/itineraryDayFloor";
 import { enumerateTripDates } from "./services/tripDates";
 import { googleUsageSnapshot, recordGoogleCall } from "./services/googleSkuUsage";
+import { redirectCacheControl } from "./services/placePhotoRedirectCache";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -163,6 +164,25 @@ async function startServer() {
   const placeReviewsCache = new Map<string, { expiresAt: number; value: unknown[] }>();
   /** Google's own facts about a place, cached like its photo is. */
   const placeBasicsCache = new Map<string, { expiresAt: number; value: unknown }>();
+  /*
+    A place's photo *resource names* — `places/X/photos/Y`, which do not expire.
+
+    「我們要盡量不要有多的呼叫量」. Refreshing a photo used to mean one Details
+    call plus one media lookup per photo, because only the signed URL was kept
+    and it dies in minutes. The resource name is the stable half of that
+    answer, so caching it long means a refresh pays for the media lookup alone
+    and the Details call happens once per place.
+
+    Google's caching limits are about the *content*; a resource name is an
+    identifier, in the same family as the `place_id` its policy exempts. The
+    signed image URL below is still held only for the minutes it is valid.
+  */
+  const placePhotoNamesCache = new Map<string, { expiresAt: number; value: Array<{ name: string; attribution?: { displayName?: string; uri?: string } }> }>();
+  const PLACE_PHOTO_NAMES_TTL_MS = 30 * 24 * 60 * 60_000;
+  /** A signed media URL, kept just under the life Google gives it. */
+  const PLACE_PHOTO_URL_TTL_MS = 50 * 60_000;
+  /** Lookups in progress, so concurrent misses for one place pay once. */
+  const placePhotoInFlight = new Map<string, Promise<{ photos: Array<{ imageUrl: string; attribution?: { displayName?: string; uri?: string } }>; expiresAt: number } | null>>();
 
 
   const normalizeNumericRule = (value: any, _sourceBacked: boolean) => {
@@ -1543,44 +1563,148 @@ async function startServer() {
     }
   });
 
+  /*
+    The photo resource names for a place, from cache when we have them.
+
+    This is the expensive half — a Places Details call — and the answer does
+    not expire, so it is asked once per place per month rather than every time
+    a signed URL dies. `null` means the lookup itself failed; an empty array
+    means Google holds no photo, which is worth remembering briefly too.
+  */
+  const placePhotoNames = async (placeId: string) => {
+    const cached = placePhotoNamesCache.get(placeId);
+    if (cached && cached.expiresAt > Date.now()) return cached.value;
+    const detailsResponse = await billedFetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`, { headers: { "X-Goog-Api-Key": process.env.GOOGLE_MAPS_API_KEY as string, "X-Goog-FieldMask": "id,photos" }, signal: AbortSignal.timeout(5_000) });
+    if (!detailsResponse.ok) return null;
+    const details = await detailsResponse.json() as { photos?: Array<{ name?: string; authorAttributions?: Array<{ displayName?: string; uri?: string }> }> };
+    /*
+      Up to six, because the card that opens a place shows a gallery. The
+      extra cost is the media lookups, one per photo, so it is capped.
+    */
+    const names = (details.photos ?? [])
+      .filter((photo): photo is { name: string; authorAttributions?: Array<{ displayName?: string; uri?: string }> } => typeof photo.name === "string" && Boolean(photo.name))
+      .slice(0, 6)
+      .map(photo => ({
+        name: photo.name,
+        attribution: photo.authorAttributions?.[0]
+          ? { displayName: photo.authorAttributions[0].displayName, uri: photo.authorAttributions[0].uri }
+          : undefined,
+      }));
+    placePhotoNamesCache.set(placeId, {
+      // A place with no photo is unlikely to grow one in the next minute.
+      expiresAt: Date.now() + (names.length === 0 ? 60_000 : PLACE_PHOTO_NAMES_TTL_MS),
+      value: names,
+    });
+    return names;
+  };
+
+  const placePhotoMedia = async (photo: { name: string; attribution?: { displayName?: string; uri?: string } }) => {
+    const mediaResponse = await billedFetch(`https://places.googleapis.com/v1/${photo.name}/media?maxWidthPx=720&maxHeightPx=720&skipHttpRedirect=true`, { headers: { "X-Goog-Api-Key": process.env.GOOGLE_MAPS_API_KEY as string }, signal: AbortSignal.timeout(5_000) });
+    if (!mediaResponse.ok) return null;
+    const media = await mediaResponse.json() as { photoUri?: string };
+    if (!media.photoUri) return null;
+    return { imageUrl: media.photoUri, attribution: photo.attribution };
+  };
+
+  /*
+    The signed image URLs for a place, with the moment they stop being usable.
+
+    The expiry is returned rather than kept private because the caller has to
+    tell a browser how long it may reuse what we hand it, and "half an hour"
+    is a lie when the URL behind it dies in two minutes.
+
+    A resource name cached for a month can also go stale — a photo can be
+    removed from a place. When every media lookup for cached names fails, the
+    names are the suspect, so they are dropped and asked for once more. Without
+    that, one removed photo would mean a month of blank cards: the long cache
+    would keep answering with a name Google no longer honours.
+  */
+  const placePhotoUrls = async (placeId: string): Promise<{ photos: Array<{ imageUrl: string; attribution?: { displayName?: string; uri?: string } }>; expiresAt: number } | null> => {
+    const cached = placePhotoCache.get(placeId);
+    if (cached && cached.expiresAt > Date.now()) {
+      return { photos: Array.isArray(cached.value) ? cached.value as Array<{ imageUrl: string }> : [], expiresAt: cached.expiresAt };
+    }
+    /*
+      One lookup per place at a time. Ten cards for the same place rendering
+      together used to be ten Details calls racing an empty cache; they now
+      share the first one's answer. 「我們要盡量不要有多的呼叫量」.
+    */
+    const inFlight = placePhotoInFlight.get(placeId);
+    if (inFlight) return inFlight;
+    const lookup = (async () => {
+      const namesWereCached = (placePhotoNamesCache.get(placeId)?.expiresAt ?? 0) > Date.now();
+      let names = await placePhotoNames(placeId);
+      if (names === null) return null;
+      if (names.length === 0) {
+        const expiresAt = Date.now() + 60_000;
+        placePhotoCache.set(placeId, { expiresAt, value: [] });
+        return { photos: [], expiresAt };
+      }
+      let resolved = (await Promise.all(names.map(placePhotoMedia))).filter(photo => photo !== null);
+      if (resolved.length === 0 && namesWereCached) {
+        placePhotoNamesCache.delete(placeId);
+        names = await placePhotoNames(placeId);
+        if (names === null || names.length === 0) return null;
+        resolved = (await Promise.all(names.map(placePhotoMedia))).filter(photo => photo !== null);
+      }
+      const photos = resolved as Array<{ imageUrl: string; attribution?: { displayName?: string; uri?: string } }>;
+      if (photos.length === 0) return null;
+      const expiresAt = Date.now() + PLACE_PHOTO_URL_TTL_MS;
+      placePhotoCache.set(placeId, { expiresAt, value: photos });
+      return { photos, expiresAt };
+    })();
+    placePhotoInFlight.set(placeId, lookup);
+    try { return await lookup; } finally { placePhotoInFlight.delete(placeId); }
+  };
+
+  /*
+    A place's photo at an address that never expires.
+
+    「我目前有發現行程表上與收藏上的地點 圖片都沒了」 came from storing Google's
+    signed URL and reading it back weeks later. This is the address the app
+    stores instead: it belongs to us, it is derived from the place id, and it
+    redirects to whatever signed URL is currently valid. Nothing with an expiry
+    is persisted, so a saved place cannot go blank with age — and because the
+    redirect is shared by every device, one lookup serves all of them.
+  */
+  app.get("/api/places/photo/:placeId", async (req, res) => {
+    const placeId = String(req.params.placeId || "").replace(/\.(jpg|jpeg|png|webp)$/i, "").trim();
+    const index = Number.parseInt(String(req.query.i ?? "0"), 10);
+    if (!placeId || !process.env.GOOGLE_MAPS_API_KEY) { res.status(404).end(); return; }
+    try {
+      const resolved = await placePhotoUrls(placeId);
+      const photo = resolved?.photos[Number.isFinite(index) && index > 0 ? index : 0];
+      if (!photo) { res.status(404).end(); return; }
+      /*
+        Never longer than the URL we are redirecting to actually lives.
+
+        A fixed half hour was wrong: a URL resolved 49 minutes ago has one
+        minute left, and granting thirty would let the browser keep following
+        a redirect to a dead image for twenty-nine of them. The remaining life
+        of the entry we just read is the only honest number, and when that is
+        down to seconds the answer is not cacheable at all.
+      */
+      res.setHeader("Cache-Control", redirectCacheControl((resolved as { expiresAt: number }).expiresAt, Date.now()));
+      res.redirect(302, photo.imageUrl);
+    } catch { res.status(404).end(); }
+  });
+
   app.post("/api/places/photo", async (req, res) => {
     const placeId = typeof req.body?.placeId === "string" ? req.body.placeId.trim() : "";
     if (!placeId || !process.env.GOOGLE_MAPS_API_KEY) { res.json({ photo: null }); return; }
-    const cached = placePhotoCache.get(placeId);
-    // Cached as the whole gallery; `photo` stays the first of it.
-    if (cached && cached.expiresAt > Date.now()) {
-      const photos = Array.isArray(cached.value) ? cached.value : [];
-      res.json({ photo: photos[0] ?? null, photos });
-      return;
-    }
-    try {
-      const detailsResponse = await billedFetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`, { headers: { "X-Goog-Api-Key": process.env.GOOGLE_MAPS_API_KEY, "X-Goog-FieldMask": "id,photos" }, signal: AbortSignal.timeout(5_000) });
-      if (!detailsResponse.ok) { res.json({ photo: null }); return; }
-      const details = await detailsResponse.json() as { photos?: Array<{ name?: string; authorAttributions?: Array<{ displayName?: string; uri?: string }> }> };
-      /*
-        Up to six, because the card that opens a place shows a gallery.
+    /*
+      One resolver, shared with the redirect route above. This handler used to
+      hold a second copy of the Details-then-media sequence, and a rule with
+      two homes is a rule with two answers.
 
-        This Details call has always asked for `photos` — plural, every one
-        Google holds — and then thrown all but the first away. The extra cost
-        is the media lookups, one per photo, so it is capped rather than
-        unbounded, and the list screens that only ever draw a thumbnail still
-        read `photo` and pay for exactly what they did before.
-      */
-      const selected = (details.photos ?? [])
-        .filter((photo): photo is { name: string; authorAttributions?: Array<{ displayName?: string; uri?: string }> } =>
-          typeof photo.name === "string" && Boolean(photo.name))
-        .slice(0, 6);
-      if (selected.length === 0) { placePhotoCache.set(placeId, { expiresAt: Date.now() + 60_000, value: [] }); res.json({ photo: null, photos: [] }); return; }
-      const resolved = await Promise.all(selected.map(async photo => {
-        const mediaResponse = await billedFetch(`https://places.googleapis.com/v1/${photo.name}/media?maxWidthPx=720&maxHeightPx=720&skipHttpRedirect=true`, { headers: { "X-Goog-Api-Key": process.env.GOOGLE_MAPS_API_KEY as string }, signal: AbortSignal.timeout(5_000) });
-        if (!mediaResponse.ok) return null;
-        const media = await mediaResponse.json() as { photoUri?: string };
-        if (!media.photoUri) return null;
-        return { imageUrl: media.photoUri, attribution: photo.authorAttributions?.[0] ? { displayName: photo.authorAttributions[0].displayName, uri: photo.authorAttributions[0].uri } : undefined };
-      }));
-      const photos = resolved.filter(photo => photo !== null);
+      What a caller gets back is unchanged: `photo` plus `photos`, with the
+      signed URLs. The gallery needs the real URLs and their attribution; only
+      the thumbnail path now prefers the stable address.
+    */
+    try {
+      const resolved = await placePhotoUrls(placeId);
+      const photos = resolved?.photos ?? [];
       if (photos.length === 0) { res.json({ photo: null, photos: [] }); return; }
-      placePhotoCache.set(placeId, { expiresAt: Date.now() + 5 * 60_000, value: photos });
       res.json({ photo: photos[0], photos });
     } catch { placePhotoCache.set(placeId, { expiresAt: Date.now() + 60_000, value: [] }); res.json({ photo: null, photos: [] }); }
   });
