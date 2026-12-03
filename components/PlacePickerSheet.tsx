@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Check, NotebookPen, Search, X } from 'lucide-react';
 import { BOTTOM_NAV_CLEARANCE } from './AppBottomNav';
 import SuggestedPlaceCards from './SuggestedPlaceCards';
-import { usePlacePhotos } from './usePlacePhotos';
+import PlaceThumbnail from './PlaceThumbnail';
 import { categoryLabel } from '../services/placeCategory';
 import { groupByArea } from '../services/placeAreaGroups';
 import { PlaceCategory } from '../types';
@@ -34,6 +34,15 @@ export interface PickablePlace {
   alreadyPlanned?: boolean;
   photoUrl?: string;
   notes?: string[];
+  /*
+    Where it is, so a place with no usable photo can still be given one.
+
+    The chain's last two links search on the name and then on the city, and
+    without these the picker could only ever reach Google's own photo. Carried
+    rather than looked up: the group it came from already knew both.
+  */
+  country?: string;
+  city?: string;
 }
 
 interface Props {
@@ -90,12 +99,6 @@ const PlacePickerSheet: React.FC<Props> = ({
   const [found, setFound] = useState<Array<{ placeId: string; placeName: string; rating?: number; kind?: string }>>([]);
   const [searching, setSearching] = useState(false);
   const [searchedFor, setSearchedFor] = useState('');
-  /*
-    「這為啥都沒圖」 — most saves never stored a photo of their own. The
-    collection card has resolved one through Google for months; this screen
-    only ever read the stored field. See `usePlacePhotos`.
-  */
-  const photos = usePlacePhotos(places.filter(place => !place.photoUrl).map(place => place.placeId));
 
   const groups = useMemo(() => {
     const wanted = query.trim().toLocaleLowerCase();
@@ -272,16 +275,27 @@ const PlacePickerSheet: React.FC<Props> = ({
                       }`}
                     >
                       {/*
-                        The photo it was saved with. A placeholder rather than
-                        a gap: a row that is sometimes 64px tall and sometimes
-                        not is a list that jumps while it is being read.
+                        The photo, through the same chain the collection uses.
+
+                        「我目前有發現行程表上與收藏上的地點 圖片都沒了」 — this row
+                        read the stored URL and drew it. A stored Google photo
+                        link is signed and expires, so when it died there was
+                        nothing behind it: no second candidate, no `onError`,
+                        a broken frame. `PlaceThumbnail` owns that walk, and
+                        this screen now asks it rather than keeping a second
+                        shorter copy of the rule.
                       */}
-                      {(() => {
-                        const imageUrl = place.photoUrl || (place.placeId ? photos[place.placeId] : undefined);
-                        return imageUrl
-                          ? <img src={imageUrl} alt="" loading="lazy" className="h-16 w-16 shrink-0 rounded-xl object-cover" />
-                          : <div className="h-16 w-16 shrink-0 rounded-xl bg-slate-100" />;
-                      })()}
+                      <PlaceThumbnail
+                        saved={{
+                          placeId: place.placeId,
+                          placeName: place.placeName,
+                          country: place.country ?? '',
+                          city: place.city ?? '',
+                          placePhotoUrl: place.photoUrl,
+                        }}
+                        size={64}
+                        className="rounded-xl"
+                      />
 
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1.5">

@@ -3834,6 +3834,15 @@ const App: React.FC = () => {
         notes: group.experienceNotes.map((note) => note.text),
         // Most saves stored no photo; this is how one is found. 「這為啥都沒圖」.
         placeId: group.placeId,
+        /*
+          Where it is, so a dead stored photo can still be recovered by name.
+
+          This object is rebuilt field by field, which is exactly how this
+          project has lost the photo chain before: the picker's thumbnail only
+          ever gets what is listed here.
+        */
+        country: group.country,
+        city: group.city,
       };
     });
   }, [tripScopedInspirations, tripInspirationContext, itinerary, tripAreas]);
