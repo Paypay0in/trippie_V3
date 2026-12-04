@@ -1096,6 +1096,7 @@
       "transient": "旅行規定暫時無法更新，稍後可再試。"
     },
     "sectionStillNeeded": "還是要填{{section}}",
+    "addDetails": "新增資訊",
     "section": {
       "flights": "航班資訊",
       "rental": "租車資訊"

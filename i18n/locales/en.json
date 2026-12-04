@@ -1125,6 +1125,7 @@
       "transient": "Travel rules couldn't be updated just now. Try again shortly."
     },
     "sectionStillNeeded": "Still need to add {{section}}",
+    "addDetails": "Add details",
     "section": {
       "flights": "flight details",
       "rental": "car rental"

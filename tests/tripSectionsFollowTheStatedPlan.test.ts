@@ -89,13 +89,21 @@ describe('the gate in App.tsx', () => {
   });
 
   /*
-    Collapsed, not deleted. A disclosure keeps the form reachable; removing
-    the section would lose a 澎湖 traveller's flight.
+    Reachable, not deleted — and no longer advertised.
+
+    This used to assert a collapsed 還是要填… row per section. 「我在自己國家旅行
+    沒有勾選航班 那就不用出現」 and 「租車也是」 retired those rows: an unexpected
+    section draws nothing of its own, and what the trip left out lives behind
+    one 新增資訊 entry. Removing the section outright is still forbidden — a
+    澎湖 traveller who picked 火車 must keep somewhere to put a flight number —
+    so what is asserted is that the forms are still handed to the entry.
   */
-  it('keeps an unexpected section one tap away', () => {
-    expect(APP).toContain('OptionalPlanSection');
-    expect(APP).toContain('flights-section-disclosure');
-    expect(APP).toContain('rental-section-disclosure');
+  it('keeps an unexpected section reachable without drawing a row for it', () => {
+    expect(APP).toContain('OptionalPlanSections');
+    expect(APP).not.toContain('flights-section-disclosure');
+    expect(APP).not.toContain('rental-section-disclosure');
+    expect(APP).toContain("key: 'flights', label: t('plan.section.flights'), node: flightAnchorsForm");
+    expect(APP).toContain("key: 'rental', label: t('plan.section.rental'), node: rentalUpload");
   });
 
   /*

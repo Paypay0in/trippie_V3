@@ -1159,6 +1159,7 @@
       "transient": "いまは旅行ルールを更新できませんでした。しばらくしてからお試しください。"
     },
     "sectionStillNeeded": "{{section}}を入力する",
+    "addDetails": "情報を追加",
     "section": {
       "flights": "航空券情報",
       "rental": "レンタカー情報"

@@ -308,7 +308,7 @@ import ItineraryItemForm from "./components/ItineraryItemForm";
 import FlightAnchorsForm from "./components/FlightAnchorsForm";
 import StayUploadCard from "./components/StayUploadCard";
 import RentalUploadCard from "./components/RentalUploadCard";
-import OptionalPlanSection from "./components/OptionalPlanSection";
+import OptionalPlanSections from "./components/OptionalPlanSections";
 import FinishedTripReport from "./components/FinishedTripReport";
 import { tripIsSettled } from "./services/viewerSettlementBalance";
 import { countFinishedTrips } from "./services/tripIsFinished";
@@ -8449,9 +8449,12 @@ const App: React.FC = () => {
     render in two places in this file, and a gate written at each call site is
     how one of them ends up with the older rule.
 
-    Collapsed, never removed — `OptionalPlanSection` keeps them one tap away,
-    because 松山→澎湖 is a domestic flight and somebody who picked 火車 in March
-    can book a plane in April.
+    Not drawn at all when the trip did not ask for them, and still not deleted.
+    「我在自己國家旅行 沒有勾選航班 那就不用出現」, 「租車也是」 — the collapsed
+    還是要填… row each section used to leave behind is gone; what this trip left
+    out is reachable through one 新增資訊 entry instead. 松山→澎湖 is a domestic
+    flight and somebody who picked 火車 in March can book a plane in April, so
+    `OptionalPlanSections` holds them rather than an `if` deleting them.
   */
   const rentalUpload = (
     <RentalUploadCard
@@ -8460,13 +8463,8 @@ const App: React.FC = () => {
       onRemove={index => setCarRentals(current => current.filter((_, at) => at !== index))}
     />
   );
-  const rentalCard = sectionIsExpected('rental', tripTransport) || carRentals.length > 0
-    ? rentalUpload
-    : (
-      <OptionalPlanSection label={t('plan.section.rental')} testId="rental-section-disclosure">
-        {rentalUpload}
-      </OptionalPlanSection>
-    );
+  const rentalExpected = sectionIsExpected('rental', tripTransport) || carRentals.length > 0;
+  const rentalCard = rentalExpected ? rentalUpload : null;
 
   const flightAnchorsForm = (
     <FlightAnchorsForm
@@ -8484,13 +8482,25 @@ const App: React.FC = () => {
     here is inside the rule now: entered data outranking a guess is part of the
     answer, not a correction applied at one of the two call sites that asked.
   */
-  const flightAnchorsSection = sectionIsExpected('flights', tripTransport, { tripScope, flightAnchors })
-    ? flightAnchorsForm
-    : (
-      <OptionalPlanSection label={t('plan.section.flights')} testId="flights-section-disclosure">
-        {flightAnchorsForm}
-      </OptionalPlanSection>
-    );
+  const flightsExpected = sectionIsExpected('flights', tripTransport, { tripScope, flightAnchors });
+  const flightAnchorsSection = flightsExpected ? flightAnchorsForm : null;
+
+  /*
+    Whatever this trip left out, offered once instead of advertised twice.
+
+    Rendered where the sections themselves would be, so the forms appear in
+    their own place when the traveller asks for one. Nothing is stored: see
+    `OptionalPlanSections` for why a per-trip hidden flag was the wrong half of
+    the Founder's two options.
+  */
+  const optionalPlanSections = (
+    <OptionalPlanSections
+      sections={[
+        ...(flightsExpected ? [] : [{ key: 'flights', label: t('plan.section.flights'), node: flightAnchorsForm }]),
+        ...(rentalExpected ? [] : [{ key: 'rental', label: t('plan.section.rental'), node: rentalUpload }]),
+      ]}
+    />
+  );
 
   const planBriefScreen = isPlanBriefOpen ? (
     <TripPlanBriefScreen
@@ -9064,6 +9074,7 @@ const App: React.FC = () => {
           onRemoveItem={handleDeleteItineraryItem}
         />
         {rentalCard}
+        {optionalPlanSections}
         <TripInspirationPlanner
           inspirations={savedTravelInspirations}
           communityPosts={communityPosts}
@@ -10377,6 +10388,7 @@ const App: React.FC = () => {
                   onRemoveItem={handleDeleteItineraryItem}
                 />
                 {rentalCard}
+                {optionalPlanSections}
                 <ItineraryPlanningAssistant
                   destination={tripDestination}
                   startDate={tripStartDate}
