@@ -62,6 +62,18 @@ interface PlaceOption {
   notes?: string[];
   /** Google's id, so a save with no stored photo can still show one. */
   placeId?: string;
+  /*
+    Where it is, which is what the photo chain's last two links search on.
+
+    These reached `PlacePickerSheet` already — the whole option is handed
+    through — but no type between App and the sheet admitted it. An undeclared
+    field survives only while every link keeps passing the object along, and
+    this project has lost the photo chain four times to exactly that: one
+    caller rebuilding the place field by field. Declared so the compiler is the
+    one that notices next time.
+  */
+  country?: string;
+  city?: string;
 }
 
 interface Props {

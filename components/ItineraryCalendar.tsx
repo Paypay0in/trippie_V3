@@ -169,6 +169,16 @@ interface Props {
     photoUrl?: string;
     notes?: string[];
     placeId?: string;
+    /*
+      Where it is, carried for the photo chain's name-then-city searches.
+
+      Same story as `photoUrl` above: App has been handing these over since the
+      picker's thumbnail needed them, and this type simply never admitted it.
+      The planner below receives this array whole, so nothing is re-plumbed —
+      only the contract now says what is actually in it.
+    */
+    country?: string;
+    city?: string;
   }>;
   /**
    * The 🏷️ tag for an itinerary item, so 優化動線 can put meals at mealtimes.
