@@ -162,3 +162,40 @@ input[type="datetime-local"] {
   min-width: 0;
   max-width: 100%;
 }
+
+/*
+  The other half of the same bug.
+
+  Turning the native appearance off hands the width back, and hands nothing to
+  the box WebKit actually paints the value in. `::-webkit-date-and-time-value`
+  defaults to the top of the control and does not stretch, so the field renders
+  its date hard against the top edge while the select beside it is centred —
+  「日期跑版」, reported from an iPhone on 2026-12-03.
+
+  Centred by making the control a flex line rather than by spending a
+  line-height on it. The first draft of this rule was
+  `line-height: calc(var(--control-h) - 2px)`, which would have been wrong the
+  moment it met a field that is not that height — and there already is one
+  (`h-12`), plus several with no explicit height at all. A rule that only
+  works at one size is the same half-written shape this block exists to undo.
+
+  Beside the width rule rather than on one screen, for its reason: every date
+  field in this app is the same control inheriting the same fix.
+
+  No test asserts this. It is painting inside a browser shadow DOM; jsdom does
+  not implement the pseudo-element, so a test here would pass with the rule
+  deleted. The verification is a screenshot from a real phone.
+*/
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"] {
+  display: flex;
+  align-items: center;
+}
+
+input[type="date"]::-webkit-date-and-time-value,
+input[type="time"]::-webkit-date-and-time-value,
+input[type="datetime-local"]::-webkit-date-and-time-value {
+  text-align: left;
+  margin: 0;
+}
