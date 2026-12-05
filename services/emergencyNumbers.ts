@@ -6,19 +6,21 @@
  * 「hold numbers」 — it is to decide what may become a tappable button, and to
  * say 尚未提供 for everything else.
  *
- * The published dataset is EMPTY on purpose. Founder decision
- * TRAVEL-SOS-QB-SOURCES = C sets the eventual pipeline (automated collection,
- * automated cross-checking) and its own text forbids publishing a number with
- * no traceable official source. No source has been collected yet — fetching is
- * behind its own grant — so nothing is published, and the screen says so.
+ * Founder decision TRAVEL-SOS-QB-SOURCES = C sets the eventual pipeline
+ * (automated collection, automated cross-checking) and its own text forbids
+ * publishing a number with no traceable official source. Decision R3 then set
+ * the bar actually in force: ONE competent official source for the number it
+ * owns — not two. Every row therefore carries the page it was read from and
+ * the date it was read, and anything short of that is `unverified`.
  *
- * Seeding is therefore a DATA change, not a code change: add rows, and the
- * same rule below decides what they are allowed to do.
+ * Seeding is a DATA change, not a code change: add rows, and the same rule
+ * below decides what they are allowed to do.
  *
- * Independence is judged on the ISSUING BODY, not the domain. Two sites can
- * both be reprinting one ministry's page — one source wearing two hats — and a
- * domain comparison would pass it. For Japan the bodies are naturally distinct
- * (police, fire/ambulance, coast guard), so each number has an owner.
+ * Independence, where it is claimed, is judged on the ISSUING BODY, not the
+ * domain. Two sites can both be reprinting one ministry's page — one source
+ * wearing two hats — and a domain comparison would pass it. Taiwan and Japan
+ * both split naturally (police, fire/ambulance, coast guard), so each number
+ * has an owner that publishes it.
  */
 import { countryKey } from './countryIdentity';
 
@@ -77,12 +79,71 @@ export interface EmergencyNumber {
 }
 
 /**
- * Empty until a human has compared two independent official sources.
- *
  * Not a placeholder to be filled in casually: a row added here renders as a
- * number somebody may dial in an emergency.
+ * number somebody may dial in an emergency. Each one below was read off the
+ * stated page on the stated date, by the agency that owns that number.
+ *
+ * Taiwan — Founder instruction 2026-12-05 「要匯入」, on the evidence collected
+ * under SOS-TW-EVIDENCE-20261204-001 and reported in CLB-20261204-378.
+ *
+ * 119 appears twice, as fire and as ambulance. That is not duplication: in
+ * Taiwan one number answers both, and a traveller looking for 救護車 must find
+ * it under 救護車. Collapsing them into one row would make the screen correct
+ * only for whichever word the reader happened to think of first.
+ *
+ * 112 is carried and NOT published. The fire agency prints it beside 119 as the
+ * mobile-network emergency code; the police page does not mention it, and
+ * nothing read so far states what it reaches. A number whose destination we
+ * cannot name does not become a button — it stays here as the record that we
+ * saw it.
  */
-export const EMERGENCY_NUMBERS: EmergencyNumber[] = [];
+export const EMERGENCY_NUMBERS: EmergencyNumber[] = [
+  {
+    country: '台灣',
+    countryCode: 'TW',
+    purpose: 'police',
+    number: '110',
+    issuingBody: '內政部警政署 (National Police Agency)',
+    sourceUrl:
+      'https://www.npa.gov.tw/ch/app/artwebsite/view?module=artwebsite&id=1048&serno=e3ad2889-4dee-41cf-aef8-9b9d26dc6950',
+    sourceTitle: '內政部警政署 —「110報案」',
+    checkedAt: '2026-12-04',
+    status: 'published',
+  },
+  {
+    country: '台灣',
+    countryCode: 'TW',
+    purpose: 'fire',
+    number: '119',
+    issuingBody: '內政部消防署 (National Fire Agency)',
+    sourceUrl: 'https://www.nfa.gov.tw/',
+    sourceTitle: '內政部消防署 首頁 —「119報案」',
+    checkedAt: '2026-12-04',
+    status: 'published',
+  },
+  {
+    country: '台灣',
+    countryCode: 'TW',
+    purpose: 'ambulance',
+    number: '119',
+    issuingBody: '內政部消防署 (National Fire Agency)',
+    sourceUrl: 'https://www.nfa.gov.tw/',
+    sourceTitle: '內政部消防署 首頁 —「119報案」',
+    checkedAt: '2026-12-04',
+    status: 'published',
+  },
+  {
+    country: '台灣',
+    countryCode: 'TW',
+    purpose: 'unified',
+    number: '112',
+    issuingBody: '內政部消防署 (National Fire Agency)',
+    sourceUrl: 'https://www.nfa.gov.tw/',
+    sourceTitle: '內政部消防署 首頁 —「119、112」',
+    checkedAt: '2026-12-04',
+    status: 'unverified',
+  },
+];
 
 /** Every row held for a country, whatever its status. */
 export const numbersForCountry = (

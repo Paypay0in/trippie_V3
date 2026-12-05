@@ -31,13 +31,52 @@ const row = (overrides: Partial<EmergencyNumber> = {}): EmergencyNumber => ({
 });
 
 describe('what may be dialled', () => {
-  it('ships with nothing published, because nothing has been sourced yet', () => {
+  it('never publishes a row without the page and date it was read from', () => {
     /*
-      Asserted, not assumed. A row added to the bundled dataset renders as a
-      number somebody may dial in an emergency, so 「it is still empty」 is
-      worth a test rather than a comment.
+      Asserted on the BUNDLED dataset, not on a fixture. This is the assertion
+      that governs every future seeding: whatever else a row says, if it is
+      dialable it has to name the authority, the page and the day somebody
+      read it. A fixture-only test would let the shipped data drift away from
+      the rule it is supposed to obey.
     */
-    expect(EMERGENCY_NUMBERS).toEqual([]);
+    for (const entry of EMERGENCY_NUMBERS.filter(e => e.status === 'published')) {
+      expect(entry.issuingBody.trim()).not.toBe('');
+      expect(entry.sourceUrl).toMatch(/^https:\/\//);
+      expect(entry.sourceTitle.trim()).not.toBe('');
+      expect(entry.checkedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+
+  it('holds Taiwan: 110 police, 119 for both fire and ambulance', () => {
+    /*
+      119 answers both in Taiwan. A traveller who thinks 「救護車」 must find it
+      under 救護車, so the pair is deliberate — and this test is what stops a
+      later tidy-up from collapsing it into one row and making the screen
+      right only for whoever reads 消防 first.
+    */
+    expect(
+      dialableNumbers('台灣').map(entry => `${entry.purpose}:${entry.number}`),
+    ).toEqual(['police:110', 'fire:119', 'ambulance:119']);
+  });
+
+  it('does not let Taiwan 112 be dialled, because nothing states what it reaches', () => {
+    // Printed by the fire agency beside 119, absent from the police page, and
+    // no source read so far says where it goes. Carried, not offered.
+    expect(numbersForCountry('台灣').map(entry => entry.number)).toContain('112');
+    expect(dialableNumbers('台灣').map(entry => entry.number)).not.toContain('112');
+  });
+
+  it('finds the Taiwan rows however the trip wrote the country', () => {
+    expect(dialableNumbers('Taiwan')).toHaveLength(3);
+    expect(dialableNumbers('TW')).toHaveLength(3);
+    expect(dialableNumbers('臺灣')).toHaveLength(3);
+  });
+
+  it('still admits it holds nothing for a country nobody has sourced', () => {
+    // Japan's own fetch was never accepted into the product. The screen must
+    // keep saying 尚未提供 there rather than inherit Taiwan's confidence.
+    expect(dialableNumbers('日本')).toEqual([]);
+    expect(unavailableReason('日本')).toBe('no_data');
   });
 
   it('offers a published row', () => {
