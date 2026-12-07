@@ -11,7 +11,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import TravelSosScreen from '../components/TravelSosScreen';
+import TravelSosScreen, { consularCountryNames } from '../components/TravelSosScreen';
 import { EMERGENCY_NUMBERS, EmergencyNumber } from '../services/emergencyNumbers';
 import i18n from '../i18n/config';
 
@@ -81,6 +81,89 @@ describe('the emergency numbers block', () => {
     // The dialled link stays the local code; the international form is text.
     expect(container.querySelector('a[href^="tel:"]')?.getAttribute('href')).toBe('tel:110');
     expect(container.querySelectorAll('a[href="tel:+81-3-3501-0110"]')).toHaveLength(0);
+  });
+});
+
+describe('駐外協助 names the traveller, not an assumed nationality', () => {
+  /*
+    The case that produced this: a 台裔加拿大人 standing in Taipei. The line
+    used to read 「我國駐當地代表處」, which assumes one 我國 and assumes the
+    reader is foreign where they stand — both wrong for that person at once,
+    and silently wrong, which is worse.
+
+    The emergency numbers above are deliberately NOT part of this: 110 and 119
+    belong to the place. A test that let nationality reach them would be
+    protecting the wrong thing.
+  */
+  const passport = (id: string, country: string) => ({ id, country });
+
+  it('never says 我國 to anybody, with or without a passport on file', () => {
+    const { container, rerender } = screenOf({ country: '台灣' });
+    expect(container.textContent).not.toContain('我國');
+    rerender(
+      <TravelSosScreen
+        country="台灣"
+        onBack={() => {}}
+        onChangePlace={() => {}}
+        passports={[passport('p1', '加拿大')]}
+      />,
+    );
+    expect(container.textContent).not.toContain('我國');
+  });
+
+  it('names both books a dual national holds', () => {
+    screenOf({
+      country: '台灣',
+      passports: [passport('p1', '台灣'), passport('p2', '加拿大')],
+    });
+    const line = screen.getByTestId('sos-pending-consulate-subtitle').textContent ?? '';
+    expect(line).toContain('台灣');
+    expect(line).toContain('加拿大');
+  });
+
+  it('leads with the passport they chose as primary, and still shows the other', () => {
+    screenOf({
+      country: '台灣',
+      passports: [passport('p1', '台灣'), passport('p2', '加拿大')],
+      defaultPassportId: 'p2',
+    });
+    const line = screen.getByTestId('sos-pending-consulate-subtitle').textContent ?? '';
+    expect(line.indexOf('加拿大')).toBeLessThan(line.indexOf('台灣'));
+    expect(line).toContain('台灣');
+  });
+
+  it('reads two books from one country as one office, as far as it can tell', () => {
+    /*
+      A renewal kept beside the expired one is two rows in the profile and one
+      consulate in the world. The collapsing is done by `countryKey` — the
+      app's single answer to 「which country is this」 — so it holds wherever
+      that table knows the pair.
+
+      The limit, stated rather than hidden: `countryIdentity` has no row for
+      Canada, so 加拿大 and Canada are NOT recognised as one country here or
+      anywhere else in the app. Writing a second alias table inside this screen
+      would be the 「two implementations of one rule」 defect this codebase keeps
+      paying for, so the fix belongs in countryIdentity and is not in scope.
+    */
+    expect(consularCountryNames([passport('p1', '台灣'), passport('p2', 'Taiwan')]))
+      .toEqual(['台灣']);
+    expect(consularCountryNames([passport('p1', '加拿大'), passport('p2', 'Canada')]))
+      .toEqual(['加拿大', 'Canada']);
+  });
+
+  it('asks for a passport rather than guessing one when none is on file', () => {
+    screenOf({ country: '台灣', passports: [] });
+    const line = screen.getByTestId('sos-pending-consulate-subtitle').textContent ?? '';
+    expect(line).toBe(i18n.t('sos.blocks.consulate.subtitleNoPassport'));
+  });
+
+  it('leaves the emergency numbers untouched by who is holding the phone', () => {
+    EMERGENCY_NUMBERS.push(published({ country: '台灣', countryCode: 'TW' }));
+    const { container } = screenOf({
+      country: '台灣',
+      passports: [passport('p1', '加拿大')],
+    });
+    expect(container.querySelector('a[href^="tel:"]')?.getAttribute('href')).toBe('tel:110');
   });
 });
 

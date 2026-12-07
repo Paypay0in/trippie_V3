@@ -3397,7 +3397,8 @@
     "blocks": {
       "consulate": {
         "title": "駐外協助",
-        "subtitle": "我國駐當地代表處"
+        "subtitleForPassports": "{{countries}} 在當地的代表處",
+        "subtitleNoPassport": "先在個人資料新增護照，這裡就會列出對應的代表處"
       },
       "nearby": {
         "title": "附近求助",
@@ -3419,6 +3420,7 @@
         "title": "離線緊急資訊",
         "subtitle": "即使沒有網路也能查看"
       }
-    }
+    },
+    "listSeparator": "、"
   }
 }

@@ -7707,6 +7707,13 @@ const App: React.FC = () => {
           set — a second picker would be a second answer to the same question.
         */
         onChangePlace={() => { setIsSosOpen(false); setIsTravelIdentityOpen(true); }}
+        /*
+          Who the traveller is, for the one block that depends on it. A dual
+          national holds two books and 駐外協助 has to name both — the numbers
+          above it do not change, because they belong to the place.
+        */
+        passports={profilePassports}
+        defaultPassportId={userProfile.defaultPassportId}
       />
     );
   }

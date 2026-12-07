@@ -31,12 +31,13 @@ import {
   Users,
   WifiOff,
 } from 'lucide-react';
-import { countryDisplayName } from '../services/countryIdentity';
+import { countryDisplayName, countryKey } from '../services/countryIdentity';
 import {
   EmergencyNumber,
   dialableNumbers,
   unavailableReason,
 } from '../services/emergencyNumbers';
+import { PassportProfile } from '../types';
 
 interface Props {
   /** The trip's destination country, as the trip wrote it. May be absent. */
@@ -51,7 +52,46 @@ interface Props {
   onBack: () => void;
   /** Opens the place picker. Q1=A: the traveller may always switch. */
   onChangePlace: () => void;
+  /**
+   * The passports the traveller holds — a LIST, because people hold more than
+   * one. 駐外協助 is the only block on this screen that depends on who the
+   * traveller is rather than where they are standing.
+   */
+  passports?: PassportProfile[];
+  /** Which one they treat as primary. Only orders the list; excludes nothing. */
+  defaultPassportId?: string;
 }
+
+/**
+ * The countries whose offices could help this traveller, in the order to show.
+ *
+ * A dual national (台裔加拿大人) has two answers and the screen must carry
+ * both: the one they would phone depends on which document the trouble is
+ * about, and that is not something this app can know. The default passport
+ * leads because they said it leads — it never hides the other.
+ *
+ * Deduplicated on `countryKey`, not on the displayed string: a renewal kept
+ * beside the old book may be written 加拿大 on one and Canada on the other, and
+ * that is one office in the world. The app already owns one answer to 「which
+ * country is this」 and this must not become a second.
+ */
+export const consularCountryNames = (
+  passports: PassportProfile[] = [],
+  defaultPassportId?: string,
+): string[] => {
+  const ordered = [...passports].sort((a, b) =>
+    Number(b.id === defaultPassportId) - Number(a.id === defaultPassportId));
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (const passport of ordered) {
+    const written = passport.country || passport.countryCode || '';
+    const key = countryKey(written) || written.trim().toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    names.push(countryDisplayName(written));
+  }
+  return names;
+};
 
 /** The blocks T1 does not build. Named here so the screen can be honest. */
 const PENDING_BLOCKS: { key: string; icon: React.ElementType }[] = [
@@ -63,12 +103,36 @@ const PENDING_BLOCKS: { key: string; icon: React.ElementType }[] = [
   { key: 'offline', icon: WifiOff },
 ];
 
-const TravelSosScreen: React.FC<Props> = ({ country, city, onBack, onChangePlace }) => {
+const TravelSosScreen: React.FC<Props> = ({
+  country,
+  city,
+  onBack,
+  onChangePlace,
+  passports,
+  defaultPassportId,
+}) => {
   const { t } = useTranslation();
   const numbers = dialableNumbers(country);
   const reason = unavailableReason(country);
 
   const purposeLabel = (entry: EmergencyNumber) => t(`sos.purpose.${entry.purpose}`);
+
+  /*
+    The emergency numbers belong to the PLACE; this one line belongs to the
+    PERSON.
+
+    It used to read 「我國駐當地代表處」, which assumes the reader has exactly one
+    我國 and is a foreigner where they stand. A 台裔加拿大人 in Taipei breaks
+    both halves at once. So the screen names the countries whose passports the
+    traveller actually told it about, and when it has been told nothing it says
+    that instead of guessing a nationality.
+  */
+  const consularCountries = consularCountryNames(passports, defaultPassportId);
+  const consulateSubtitle = consularCountries.length > 0
+    ? t('sos.blocks.consulate.subtitleForPassports', {
+        countries: consularCountries.join(t('sos.listSeparator')),
+      })
+    : t('sos.blocks.consulate.subtitleNoPassport');
 
   return (
     <main className="min-h-screen bg-[#f7f8fc] pb-16 text-[#11183d] md:mx-auto md:max-w-2xl">
@@ -185,7 +249,9 @@ const TravelSosScreen: React.FC<Props> = ({ country, city, onBack, onChangePlace
             <Icon size={18} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-black">{t(`sos.blocks.${key}.title`)}</p>
-              <p className="truncate text-[11px]">{t(`sos.blocks.${key}.subtitle`)}</p>
+              <p data-testid={`sos-pending-${key}-subtitle`} className="truncate text-[11px]">
+                {key === 'consulate' ? consulateSubtitle : t(`sos.blocks.${key}.subtitle`)}
+              </p>
             </div>
             <span className="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold">
               {t('sos.notYetAvailable')}

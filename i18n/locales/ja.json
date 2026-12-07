@@ -3392,7 +3392,8 @@
     "blocks": {
       "consulate": {
         "title": "在外公館の支援",
-        "subtitle": "自国の現地代表機関"
+        "subtitleForPassports": "{{countries}} の現地代表機関",
+        "subtitleNoPassport": "プロフィールにパスポートを追加すると、該当する代表機関が表示されます"
       },
       "nearby": {
         "title": "近くの助け",
@@ -3414,6 +3415,7 @@
         "title": "オフライン緊急情報",
         "subtitle": "ネットがなくても確認できます"
       }
-    }
+    },
+    "listSeparator": "、"
   }
 }

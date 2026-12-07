@@ -3501,7 +3501,8 @@
     "blocks": {
       "consulate": {
         "title": "Consular help",
-        "subtitle": "Your country's representative office here"
+        "subtitleForPassports": "Representative offices of {{countries}} here",
+        "subtitleNoPassport": "Add a passport in your profile and the matching offices appear here"
       },
       "nearby": {
         "title": "Help nearby",
@@ -3523,6 +3524,7 @@
         "title": "Offline emergency info",
         "subtitle": "Viewable without a network connection"
       }
-    }
+    },
+    "listSeparator": ", "
   }
 }
