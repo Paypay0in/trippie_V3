@@ -102,6 +102,51 @@ describe('locale bundles', () => {
     expect(copied).toEqual([]);
   });
 
+  /*
+    The mirror of the Han check, and the one that was missing. A key can reach
+    both bundles carrying the English string in both — key sets stay equal, no
+    English value is written in Chinese, nothing is copied from zh into ja, and
+    every existing assertion passes while the screen renders English.
+
+    Found 2026-12-06 from a photograph of the live 建立新旅程 screen: its title
+    said "Create a new trip" above an otherwise Traditional Chinese form, and
+    five of this file's own checks had been green over it the whole time.
+
+    Identity against English is the signal, not the Latin script — a bundle is
+    allowed to contain Latin letters (names, codes, 「{{currency}}」). Brand and
+    product nouns are identical in every language by design and are listed
+    below rather than translated, because translating them is the defect.
+  */
+  it('leaves no non-English value identical to its English string', () => {
+    const BRAND_NOUNS_ARE_IDENTICAL_EVERYWHERE = new Set([
+      'plan.tip.app',
+      'plan.tips.kr.appNaverMap.linkLabel',
+      'itinerary.screenshotIntake.dayOption',
+      'recap.coverBadge',
+      'transport.provider.naver',
+    ]);
+
+    // Placeholders and markup are language-independent, so a value made only
+    // of them is identical in every bundle and correct in every bundle.
+    const hasWords = (value: string) =>
+      /[A-Za-z]{2,}/.test(value.replace(/\{\{[^}]*\}\}/g, '').replace(/<[^>]*>/g, ''));
+
+    const untranslated = names
+      .filter(name => name !== 'en')
+      .flatMap(name =>
+        flatten(BUNDLES[name])
+          .filter(key => {
+            if (BRAND_NOUNS_ARE_IDENTICAL_EVERYWHERE.has(key)) return false;
+            const value = valueAt(BUNDLES[name], key);
+            const enValue = valueAt(en, key);
+            return typeof value === 'string' && value === enValue && hasWords(value);
+          })
+          .map(key => `${name}:${key}`),
+      );
+
+    expect(untranslated).toEqual([]);
+  });
+
   it('has no empty string in any bundle', () => {
     const empties = names.flatMap(name =>
       flatten(BUNDLES[name])
