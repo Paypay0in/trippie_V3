@@ -1436,8 +1436,8 @@
       "destinationHeading": "要去哪裡？",
       "destinationPlaceholder": "例如：日本 東京",
       "datesHeading": "什麼時候？",
-      "start": "開始",
-      "end": "結束",
+      "start": "開始日期",
+      "end": "結束日期",
       "startDateAria": "開始日期",
       "endDateAria": "結束日期",
       "endBeforeStart": "結束日期不能早於開始日期。",
@@ -1469,7 +1469,14 @@
       "passportExpiryInvalid": "請用 YYYY-MM-DD 的格式填寫。",
       "coverHeading": "封面照片（選填）",
       "transportHeading": "會怎麼移動？",
-      "transportHint": "可以不選。選了之後，用不到的區塊就不會先擺出來。"
+      "transportHint": "可複選。選了之後，用不到的區塊就不會先擺出來。",
+      "durationSummary": "共 {{days}} 天 {{nights}} 夜",
+      "totalBudgetOptional": "總預算（選填）",
+      "budgetPlaceholder": "例如：30,000",
+      "afterwardsHeading": "建立後可以…",
+      "afterwardsPlan": "規劃每日行程",
+      "afterwardsExpenses": "記錄旅費分帳",
+      "afterwardsCollaborate": "與旅伴協作"
     },
     "coverFallbackName": "我的旅程",
     "ways": {

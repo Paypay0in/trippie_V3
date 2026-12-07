@@ -1475,8 +1475,8 @@
       "destinationHeading": "Where are you going?",
       "destinationPlaceholder": "For example: Tokyo, Japan",
       "datesHeading": "When?",
-      "start": "Start",
-      "end": "End",
+      "start": "Start date",
+      "end": "End date",
       "startDateAria": "Start date",
       "endDateAria": "End date",
       "endBeforeStart": "The end date can't be earlier than the start date.",
@@ -1508,7 +1508,14 @@
       "passportExpiryInvalid": "Enter the date as YYYY-MM-DD.",
       "coverHeading": "Cover photo (optional)",
       "transportHeading": "How will you get around?",
-      "transportHint": "Optional. What you pick decides which sections this trip opens with."
+      "transportHint": "Pick any that apply. What you pick decides which sections this trip opens with.",
+      "durationSummary": "{{days}} days, {{nights}} nights",
+      "totalBudgetOptional": "Total budget (optional)",
+      "budgetPlaceholder": "e.g. 30,000",
+      "afterwardsHeading": "Once it exists you can…",
+      "afterwardsPlan": "Plan each day",
+      "afterwardsExpenses": "Track and split costs",
+      "afterwardsCollaborate": "Work on it together"
     },
     "coverFallbackName": "My trip",
     "ways": {

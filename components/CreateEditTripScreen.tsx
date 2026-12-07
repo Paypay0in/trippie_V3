@@ -3,15 +3,24 @@ import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
   BookUser,
+  Bus,
   CalendarDays,
+  Car,
+  Check,
   ChevronRight,
+  Footprints,
   Home,
   Image as ImageIcon,
   Loader2,
   MapPin,
+  MoreHorizontal,
   Plane,
   Search,
+  Sparkles,
+  Train,
+  TramFront,
   Users,
+  Wallet,
 } from 'lucide-react';
 import { Companion } from '../types';
 import { COMMON_CURRENCIES } from '../constants';
@@ -26,9 +35,26 @@ import {
   suggestedCurrency,
 } from '../services/tripScope';
 import { PassportExpiryState } from '../services/passportExpiryState';
-import { BriefTransport, TRANSPORT_MODES } from '../services/tripPlanBrief';
+import { BriefTransport, TRANSPORT_MODES, daysBetween } from '../services/tripPlanBrief';
 import CompanionsModal from './CompanionsModal';
 import PopularDestinationTile from './PopularDestinationTile';
+
+/*
+  A face for each mode, so the row is scannable before it is read.
+
+  Keyed off the same `TRANSPORT_MODES` the toggles already iterate rather than
+  a second list in display order — a parallel list is how one of these quietly
+  loses an entry the day a mode is added.
+*/
+const TRANSPORT_ICONS: Record<BriefTransport, typeof Bus> = {
+  walk: Footprints,
+  transit: TramFront,
+  train: Train,
+  bus: Bus,
+  drive: Car,
+  flight: Plane,
+  other: MoreHorizontal,
+};
 
 export type TripSetupValues = {
   destination: string;
@@ -199,6 +225,15 @@ const CreateEditTripScreen: React.FC<Props> = ({
   }, [debouncedDestination]);
 
   const dateRangeInvalid = Boolean(startDate && endDate && endDate < startDate);
+  /*
+    How long the trip is, read back to the traveller as soon as both ends are
+    known — two ISO dates are not a length anybody computes while looking at
+    them, and the day the end date is a month out is the day it is a typo.
+
+    `daysBetween` is the app's existing answer to the same question. A second
+    subtraction here is how two screens come to disagree about 10/02–10/07.
+  */
+  const tripDays = dateRangeInvalid ? null : daysBetween(startDate, endDate);
   const travelerCount = 1 + draftCompanions.length;
   const shortcuts = tripScope ? popularDestinations(tripScope, residenceCountryCode) : [];
 
@@ -342,19 +377,28 @@ const CreateEditTripScreen: React.FC<Props> = ({
                     onClick={() => handleScope(value)}
                     aria-pressed={selected}
                     data-testid={`trip-scope-${value}`}
-                    className={`flex items-center gap-2 rounded-cover px-3 py-2.5 text-left transition ${
+                    className={`relative flex items-center gap-2 rounded-cover border px-3 py-2.5 text-left text-ink transition ${
                       selected
-                        ? 'bg-gradient-to-br from-violet-600 to-blue-600 text-white shadow-[0_8px_20px_rgba(91,61,245,.28)]'
-                        : 'border border-hairline bg-white text-ink hover:border-violet-200'
+                        ? 'border-violet-400 bg-violet-50/70 shadow-[0_6px_16px_rgba(91,61,245,.14)]'
+                        : 'border-hairline bg-white hover:border-violet-200'
                     }`}
                   >
-                    <Icon size={18} strokeWidth={2.1} className={selected ? 'text-white' : 'text-violet-600'} />
+                    <Icon size={18} strokeWidth={2.1} className="text-violet-600" />
                     <span className="min-w-0">
                       <span className="block truncate text-support font-semibold">{t(titleKey)}</span>
-                      <span className={`block truncate text-meta font-medium ${selected ? 'text-white/80' : 'text-ink-soft'}`}>
-                        {t(hintKey)}
-                      </span>
+                      <span className="block truncate text-meta font-medium text-ink-soft">{t(hintKey)}</span>
                     </span>
+                    {/*
+                      Chosen reads as a mark on the card, not as the card being
+                      replaced. The filled gradient inverted every colour on the
+                      tile at once, so the selected half stopped looking like a
+                      member of the same pair as the unselected one.
+                    */}
+                    {selected && (
+                      <span className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-violet-600 text-white shadow-sm">
+                        <Check size={12} strokeWidth={3} />
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -371,11 +415,15 @@ const CreateEditTripScreen: React.FC<Props> = ({
             entry-rules block gives an unresolved scope.
           */}
           <section>
-            <p className="text-section font-semibold tracking-tight">{t('trips.setup.transportHeading')}</p>
+            <p className="flex items-center gap-1.5 text-section font-semibold tracking-tight">
+              <MapPin size={16} strokeWidth={2.2} className="shrink-0 text-violet-500" />
+              {t('trips.setup.transportHeading')}
+            </p>
             <p className="mt-1 text-meta font-medium text-ink-soft">{t('trips.setup.transportHint')}</p>
             <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={t('trips.setup.transportHeading')}>
               {TRANSPORT_MODES.map(mode => {
                 const on = tripTransport.includes(mode);
+                const Icon = TRANSPORT_ICONS[mode];
                 return (
                   <button
                     key={mode}
@@ -383,13 +431,25 @@ const CreateEditTripScreen: React.FC<Props> = ({
                     data-testid={`trip-transport-${mode}`}
                     aria-pressed={on}
                     onClick={() => toggleTransport(mode)}
-                    className={`min-h-11 min-w-[4.5rem] flex-1 rounded-field border px-2 text-support font-bold ${
+                    className={`relative flex min-h-[4.25rem] min-w-[4.5rem] flex-1 flex-col items-center justify-center gap-1 rounded-field border px-2 py-2 text-support font-bold transition ${
                       on
-                        ? 'border-violet-300 bg-violet-50 text-violet-700'
-                        : 'border-hairline bg-white text-ink-soft'
+                        ? 'border-violet-400 bg-violet-50 text-violet-700'
+                        : 'border-hairline bg-white text-ink-soft hover:border-violet-200'
                     }`}
                   >
-                    {t(`transport.modes.${mode.toUpperCase()}`)}{on ? ' \u2713' : ''}
+                    <Icon size={20} strokeWidth={2} className={on ? 'text-violet-600' : 'text-ink-soft'} />
+                    <span>{t(`transport.modes.${mode.toUpperCase()}`)}</span>
+                    {/*
+                      The tick was a character appended to the label, so the
+                      word moved sideways the moment a mode was chosen and the
+                      row reflowed under the finger that chose it. A badge is
+                      out of the text flow and cannot do that.
+                    */}
+                    {on && (
+                      <span className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-violet-600 text-white shadow-sm">
+                        <Check size={12} strokeWidth={3} />
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -397,7 +457,8 @@ const CreateEditTripScreen: React.FC<Props> = ({
           </section>
 
           <section>
-            <label htmlFor="trip-destination" className="text-section font-semibold tracking-tight">
+            <label htmlFor="trip-destination" className="flex items-center gap-1.5 text-section font-semibold tracking-tight">
+              <MapPin size={16} strokeWidth={2.2} className="shrink-0 text-violet-500" />
               {tripScope === 'domestic'
                 ? t('trips.setup.destinationHeadingDomestic')
                 : tripScope === 'international'
@@ -452,7 +513,10 @@ const CreateEditTripScreen: React.FC<Props> = ({
           )}
 
           <section>
-            <p className="text-section font-semibold tracking-tight">{t('trips.setup.datesHeading')}</p>
+            <p className="flex items-center gap-1.5 text-section font-semibold tracking-tight">
+              <CalendarDays size={16} strokeWidth={2.2} className="shrink-0 text-violet-500" />
+              {t('trips.setup.datesHeading')}
+            </p>
             {/*
               Two fields side by side rather than one bordered row holding two
               more bordered fields — the nested frames were most of why this
@@ -511,6 +575,17 @@ const CreateEditTripScreen: React.FC<Props> = ({
                 </span>
               </label>
             </div>
+            {tripDays !== null && (
+              <p className="mt-2 flex justify-center">
+                <span
+                  data-testid="trip-duration-summary"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1 text-support font-semibold text-violet-700"
+                >
+                  <CalendarDays size={14} strokeWidth={2.2} />
+                  {t('trips.setup.durationSummary', { days: tripDays, nights: Math.max(tripDays - 1, 0) })}
+                </span>
+              </p>
+            )}
             {dateRangeInvalid && (
               <p className="mt-1.5 text-support font-medium text-red-500">
                 {t('trips.setup.endBeforeStart')}
@@ -519,7 +594,10 @@ const CreateEditTripScreen: React.FC<Props> = ({
           </section>
 
           <section>
-            <p className="text-section font-semibold tracking-tight">{t('trips.setup.budgetHeading')}</p>
+            <p className="flex items-center gap-1.5 text-section font-semibold tracking-tight">
+              <Wallet size={16} strokeWidth={2.2} className="shrink-0 text-violet-500" />
+              {t('trips.setup.budgetHeading')}
+            </p>
             {/*
               Currency is a three-letter code and takes a three-letter column;
               the amount takes the rest. Two equal halves gave a wide select
@@ -540,14 +618,14 @@ const CreateEditTripScreen: React.FC<Props> = ({
                 </select>
               </label>
               <label className="text-support font-medium text-ink-soft">
-                {t('trips.setup.totalBudget')}
+                {t('trips.setup.totalBudgetOptional')}
                 <input
                   type="number"
                   min="0"
                   step="1"
                   value={budget}
                   onChange={event => setBudget(event.target.value)}
-                  placeholder={t('trips.setup.optional')}
+                  placeholder={t('trips.setup.budgetPlaceholder')}
                   className="mt-1 h-[var(--control-h)] w-full rounded-field border border-hairline bg-white px-3 text-field font-medium text-ink outline-none placeholder:text-slate-300 focus:border-violet-400"
                 />
               </label>
@@ -699,13 +777,45 @@ const CreateEditTripScreen: React.FC<Props> = ({
             </div>
           </section>
 
+          {/*
+            What the button leads to, said before it is pressed.
+
+            Only on 創建. Editing an existing trip is not a first encounter with
+            the product, and the same three lines there would be an advert for
+            features the traveller is already using.
+
+            Three claims, each one a screen that exists today. Nothing aspirational
+            goes in this list: a promise on the last card before a form is
+            submitted is the one the traveller remembers being broken.
+          */}
+          {mode === 'create' && (
+            <section
+              data-testid="trip-setup-afterwards"
+              className="rounded-cover border border-violet-100 bg-violet-50/60 px-3.5 py-3"
+            >
+              <p className="flex items-center gap-1.5 text-support font-semibold text-violet-700">
+                <Sparkles size={15} strokeWidth={2.2} className="shrink-0" />
+                {t('trips.setup.afterwardsHeading')}
+              </p>
+              <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5">
+                {(['afterwardsPlan', 'afterwardsExpenses', 'afterwardsCollaborate'] as const).map(key => (
+                  <li key={key} className="flex items-center gap-1.5 text-meta font-medium text-ink">
+                    <Check size={13} strokeWidth={3} className="shrink-0 text-violet-600" />
+                    {t(`trips.setup.${key}`)}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           <section className="mt-auto space-y-0.5 pt-2">
             <button
               type="submit"
               disabled={dateRangeInvalid}
-              className="flex h-[var(--cta-h)] w-full items-center justify-center rounded-control bg-violet-600 px-5 text-action font-semibold text-white transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-[var(--cta-h)] w-full items-center justify-center gap-2 rounded-control bg-gradient-to-r from-violet-600 to-indigo-600 px-5 text-action font-semibold text-white shadow-[0_10px_24px_rgba(91,61,245,.3)] transition hover:from-violet-700 hover:to-indigo-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
             >
               {mode === 'create' ? t('trips.setup.create') : t('trips.setup.saveChanges')}
+              <ChevronRight size={18} strokeWidth={2.4} />
             </button>
             {/*
               「讓ai 幫你排行程 點擊下去會清空上面所有欄位 直接拿掉」.

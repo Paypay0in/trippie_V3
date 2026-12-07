@@ -225,8 +225,8 @@
       "destinationHeading": "どこへ行きますか？",
       "destinationPlaceholder": "例：日本 東京",
       "datesHeading": "いつ行きますか？",
-      "start": "開始",
-      "end": "終了",
+      "start": "開始日",
+      "end": "終了日",
       "startDateAria": "開始日",
       "endDateAria": "終了日",
       "endBeforeStart": "終了日は開始日より前にできません。",
@@ -258,7 +258,14 @@
       "passportExpiryInvalid": "YYYY-MM-DD の形式で入力してください。",
       "coverHeading": "カバー写真（任意）",
       "transportHeading": "移動手段は？",
-      "transportHint": "任意です。選ぶと、使わないセクションは最初から表示されません。"
+      "transportHint": "複数選べます。選ぶと、使わないセクションは最初から表示されません。",
+      "durationSummary": "{{days}}日{{nights}}泊",
+      "totalBudgetOptional": "総予算（任意）",
+      "budgetPlaceholder": "例：30,000",
+      "afterwardsHeading": "作成後にできること…",
+      "afterwardsPlan": "日ごとの行程を組む",
+      "afterwardsExpenses": "旅費と割り勘を記録する",
+      "afterwardsCollaborate": "同行者と一緒に編集する"
     },
     "coverFallbackName": "わたしの旅",
     "ways": {

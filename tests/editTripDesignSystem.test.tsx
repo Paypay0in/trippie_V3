@@ -93,10 +93,16 @@ describe('欄位與按鈕的尺寸', () => {
 });
 
 describe('主要與次要動作', () => {
-  it('儲存變更是實心紫色的主要動作', () => {
+  /*
+    The brand gradient, reserved for the one highest-priority action — 「藍到紫
+    的漸層只給高優先動作」. It was a flat violet until 2026-12-06; what the rule
+    has always been about is that exactly one button on the screen is filled,
+    not which fill it uses, so that is what is asserted.
+  */
+  it('儲存變更是實心的主要動作', () => {
     renderScreen();
-    const save = screen.getByRole('button', { name: '儲存變更' });
-    expect(save.className).toContain('bg-violet-600');
+    const save = screen.getByRole('button', { name: /儲存變更/ });
+    expect(save.className).toMatch(/from-violet-600|bg-violet-600/);
     expect(save.className).toContain('h-[var(--cta-h)]');
   });
 
@@ -104,7 +110,7 @@ describe('主要與次要動作', () => {
   it('只有一顆實心按鈕', () => {
     renderScreen();
     const filled = screen.getAllByRole('button')
-      .filter(button => /bg-(violet|blue|indigo)-[5-7]00/.test(button.className));
+      .filter(button => /(bg|from)-(violet|blue|indigo)-[5-7]00/.test(button.className));
     expect(filled).toHaveLength(1);
   });
 
@@ -149,8 +155,8 @@ describe('功能沒有被改版弄丟', () => {
     renderScreen({ onSubmit });
 
     fireEvent.change(screen.getByLabelText('開始日期'), { target: { value: '2026-10-03' } });
-    fireEvent.change(screen.getByPlaceholderText('選填'), { target: { value: '50000' } });
-    fireEvent.click(screen.getByRole('button', { name: '儲存變更' }));
+    fireEvent.change(screen.getByPlaceholderText('例如：30,000'), { target: { value: '50000' } });
+    fireEvent.click(screen.getByRole('button', { name: /儲存變更/ }));
 
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
       destination: '韓國',
